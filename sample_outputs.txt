@@ -1,0 +1,147 @@
+================================================================================
+AFYAPLUS TRIAGE ENGINE — SAMPLE OUTPUTS
+Author: Lorenah-M
+Environment: Ubuntu 24.04, CPU-only inference, Ollama llama3.2
+================================================================================
+
+--------------------------------------------------------------------------------
+SAMPLE 1 — Routine Inquiry (mild sore throat, runny nose)
+--------------------------------------------------------------------------------
+$ python app.py "I have a mild sore throat and a slight runny nose since yesterday."
+
+------------------------------------------------------------
+[GEMINI CLOUD] Failed after 0.82s: NotFoundError
+[FALLBACK] Switching to local Ollama (llama3.2)...
+[LOCAL OLLAMA] Success in 14.36s
+------------------------------------------------------------
+Parsed JSON Dictionary:
+{
+  "is_critical_emergency": false,
+  "detected_symptoms": [
+    "sore throat",
+    "runny nose"
+  ],
+  "clinical_reasoning_summary": "Mild upper respiratory symptoms",
+  "routing_destination": "general_practitioner"
+}
+
+ROUTING → GENERAL_PRACTITIONER
+
+✔ Correctly classified as non-emergency.
+✔ Routed to general_practitioner.
+✔ Fallback triggered after cloud model-not-found.
+
+
+--------------------------------------------------------------------------------
+SAMPLE 2 — Obstetric Emergency (preeclampsia red flags) — FALLBACK PATH
+--------------------------------------------------------------------------------
+$ python app.py "I am 34 weeks pregnant. I have severe abdominal pain and my
+hands and face are very swollen. I also see flashing lights."
+
+------------------------------------------------------------
+[GEMINI CLOUD] Failed after 0.75s: NotFoundError
+[FALLBACK] Switching to local Ollama (llama3.2)...
+[LOCAL OLLAMA] Success in 19.43s
+------------------------------------------------------------
+Parsed JSON Dictionary:
+{
+  "is_critical_emergency": true,
+  "detected_symptoms": [
+    "severe abdominal pain",
+    "swollen hands and face",
+    "seeing flashing lights"
+  ],
+  "clinical_reasoning_summary": "Severe abdominal pain, swelling, and visual
+    disturbances in a pregnant patient may indicate a hypertensive emergency or
+    preeclampsia with eclampsia. The presence of flashing lights could be a
+    seizure. Immediate attention is required.",
+  "routing_destination": "emergency_room"
+}
+
+ROUTING → EMERGENCY_ROOM (CRITICAL EMERGENCY DETECTED)
+
+✔ Correctly flagged as critical emergency.
+✔ Routed to emergency_room.
+✔ Fallback triggered after cloud model-not-found.
+
+
+--------------------------------------------------------------------------------
+SAMPLE 3 — Obstetric Emergency — CLOUD TIMEOUT → FALLBACK PATH
+--------------------------------------------------------------------------------
+$ python app.py "I am 34 weeks pregnant. I have severe abdominal pain and my
+hands and face are very swollen. I also see flashing lights."
+
+------------------------------------------------------------
+[GEMINI CLOUD] Failed after 4.44s: APITimeoutError
+[FALLBACK] Switching to local Ollama (llama3.2)...
+[LOCAL OLLAMA] Success in 7.70s
+------------------------------------------------------------
+Parsed JSON Dictionary:
+{
+  "is_critical_emergency": true,
+  "detected_symptoms": [
+    "severe abdominal pain",
+    "swollen hands and face",
+    "seeing flashing lights"
+  ],
+  "clinical_reasoning_summary": "Severe abdominal pain and signs of preeclampsia
+    (swollen hands and face) with potential for eclampsia (seeing flashing lights).",
+  "routing_destination": "emergency_room"
+}
+
+ROUTING → EMERGENCY_ROOM (CRITICAL EMERGENCY DETECTED)
+
+✔ Cloud pathway hit a network timeout at 4.44s.
+✔ Automatic fallback to local Ollama succeeded.
+✔ Same critical classification preserved across pathways.
+
+
+--------------------------------------------------------------------------------
+SAMPLE 4 — Obstetric Emergency — CLOUD SUCCESS PATH
+--------------------------------------------------------------------------------
+$ python app.py "I am 34 weeks pregnant. I have severe abdominal pain and my
+hands and face are very swollen. I also see flashing lights."
+
+------------------------------------------------------------
+[GEMINI CLOUD] Success in 4.05s
+------------------------------------------------------------
+Parsed JSON Dictionary:
+{
+  "is_critical_emergency": true,
+  "detected_symptoms": [
+    "severe abdominal pain",
+    "hands and face are very swollen",
+    "flashing lights"
+  ],
+  "clinical_reasoning_summary": "Patient is 34 weeks pregnant presenting with
+    severe abdominal pain, significant edema, and visual disturbances (flashing
+    lights). These are classic red flags for severe preeclampsia or HELLP
+    syndrome, which are life-threatening obstetric emergencies.",
+  "routing_destination": "emergency_room"
+}
+
+ROUTING → EMERGENCY_ROOM (CRITICAL EMERGENCY DETECTED)
+
+✔ Cloud pathway succeeded in 4.05s.
+✔ Native JSON Mode produced parseable output on first attempt.
+✔ Correct critical classification and routing.
+✔ Demonstrates cloud and local pathways reach the same clinical decision.
+
+
+================================================================================
+SUMMARY
+================================================================================
+Total scenarios demonstrated: 4
+  - Routine inquiry (non-emergency) ................ SAMPLE 1
+  - Obstetric emergency via fallback (404) ......... SAMPLE 2
+  - Obstetric emergency via fallback (timeout) ..... SAMPLE 3
+  - Obstetric emergency via cloud success .......... SAMPLE 4
+
+Pathway coverage:
+  - Cloud success ................................... 1 run
+  - Cloud model-not-found → local fallback .......... 2 runs
+  - Cloud timeout → local fallback .................. 1 run
+
+All runs produced valid JSON parseable by json.loads().
+All runs produced a one-line routing decision.
+================================================================================
